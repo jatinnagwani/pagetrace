@@ -1,3 +1,4 @@
+
 import { describe, it, expect, vi } from "vitest";
 import { auditPagination } from "../src/core/auditor.js";
 
@@ -59,5 +60,27 @@ describe("auditPagination", () => {
 
     expect(result.success).toBe(false);
     expect(result.findings[0]?.code).toBe("DUPLICATE_ID");
+  });
+
+  it("detects missing record IDs", async () => {
+    const fetchPage = vi.fn<
+      (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+    >().mockResolvedValueOnce({
+      items: [{ id: 1 }, { id: 3 }],
+      nextCursor: null,
+    });
+
+    const result = await auditPagination({
+      fetchPage,
+      getItems: (response) => response.items,
+      getNextCursor: (response) => response.nextCursor,
+      getId: (item) => item.id,
+      expectedIds: [1, 2, 3],
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.findings.some(
+      (finding) => finding.code === "MISSING_RECORD"
+    )).toBe(true);
   });
 });
