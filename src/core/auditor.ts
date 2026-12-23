@@ -1,4 +1,5 @@
-
+import { findDuplicateIds } from "../checks/duplicates.js";
+import { findMissingIds } from "../checks/missing-records.js";
 import type {
   PaginationOptions,
   AuditReport,
@@ -10,6 +11,10 @@ export async function auditPagination<TResponse, TItem>(
 ): Promise<AuditReport> {
   const findings: AuditFinding[] = [];
   const allItems: TItem[] = [];
+  const seenIds = new Set<string | number>();
+  const actualIds = new Set<string | number>();
+
+  const requestedCursors = new Set<string | number | undefined>();
 
   let cursor = options.initialCursor;
   let pagesFetched = 0;
@@ -17,11 +22,30 @@ export async function auditPagination<TResponse, TItem>(
   const maxPages = options.maxPages ?? 100;
 
   while (pagesFetched < maxPages) {
-    const response = await options.fetchPage(cursor, pagesFetched);
+    // Check whether this cursor was already requested.
+    if (requestedCursors.has(cursor)) {
+      findings.push({
+        code: "CURSOR_LOOP",
+        severity: "error",
+        message: "Pagination returned a previously requested cursor.",
+        page: pagesFetched + 1,
+      });
 
+      break;
+    }
+
+    requestedCursors.add(cursor);
+
+    const response = await options.fetchPage(cursor, pagesFetched);
     const items = options.getItems(response);
+    findings.push(
+  ...findDuplicateIds(items, options.getId, seenIds, pagesFetched + 1)
+);
 
     allItems.push(...items);
+    for (const item of items) {
+  actualIds.add(options.getId(item));
+}
     pagesFetched++;
 
     const nextCursor = options.getNextCursor(response);
@@ -32,6 +56,12 @@ export async function auditPagination<TResponse, TItem>(
 
     cursor = nextCursor;
   }
+
+  if (options.expectedIds) {
+  findings.push(
+    ...findMissingIds(options.expectedIds, actualIds)
+  );
+}
 
   return {
     success: findings.length === 0,

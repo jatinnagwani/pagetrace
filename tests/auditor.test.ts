@@ -1,0 +1,63 @@
+import { describe, it, expect, vi } from "vitest";
+import { auditPagination } from "../src/core/auditor.js";
+
+type TestItem = { id: number };
+
+type TestResponse = {
+  items: TestItem[];
+  nextCursor: string | null;
+};
+
+describe("auditPagination", () => {
+  it("detects a repeated cursor and stops pagination", async () => {
+    const fetchPage = vi.fn<
+      (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+    >()
+      .mockResolvedValueOnce({
+        items: [{ id: 1 }],
+        nextCursor: "cursor-2",
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 2 }],
+        nextCursor: "cursor-2",
+      });
+
+    const result = await auditPagination({
+      fetchPage,
+      getItems: (response) => response.items,
+      getNextCursor: (response) => response.nextCursor,
+      getId: (item) => item.id,
+    });
+
+    expect(result.pagesFetched).toBe(2);
+    expect(result.totalRecords).toBe(2);
+    expect(result.success).toBe(false);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.code).toBe("CURSOR_LOOP");
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("detects duplicate record IDs across pages", async () => {
+    const fetchPage = vi.fn<
+      (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+    >()
+      .mockResolvedValueOnce({
+        items: [{ id: 1 }, { id: 2 }],
+        nextCursor: "page-2",
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 2 }, { id: 3 }],
+        nextCursor: null,
+      });
+
+    const result = await auditPagination({
+      fetchPage,
+      getItems: (response) => response.items,
+      getNextCursor: (response) => response.nextCursor,
+      getId: (item) => item.id,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.findings[0]?.code).toBe("DUPLICATE_ID");
+  });
+});
