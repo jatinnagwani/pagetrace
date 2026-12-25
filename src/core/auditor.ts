@@ -49,10 +49,28 @@ export async function auditPagination<TResponse, TItem>(
 );
 
 if (options.compareItems && items.length > 0) {
-  if (
-    previousItem !== undefined &&
-    options.compareItems(previousItem, items[0]!) > 0
-  ) {
+if (previousItem !== undefined) {
+  const comparison = options.compareItems(
+    previousItem,
+    items[0]!
+  );
+
+  if (!Number.isFinite(comparison)) {
+    findings.push({
+      code: "INVALID_COMPARATOR",
+      severity: "error",
+      message: "The comparator must return a finite number.",
+      page: pagesFetched + 1,
+    });
+  } else if (comparison > 0) {
+    findings.push({
+      code: "INVALID_ORDER",
+      severity: "error",
+      message: "Records are not in the expected order across pages.",
+      page: pagesFetched + 1,
+    });
+  }
+} {
     findings.push({
       code: "INVALID_ORDER",
       severity: "error",

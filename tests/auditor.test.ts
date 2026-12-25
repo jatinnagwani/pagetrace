@@ -149,4 +149,25 @@ describe("auditPagination", () => {
       })
     ).rejects.toThrow("maxPages must be a positive integer.");
   });
+  it("detects an invalid comparator result", async () => {
+  const fetchPage = vi.fn<
+    (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+  >().mockResolvedValueOnce({
+    items: [{ id: 1 }, { id: 2 }],
+    nextCursor: null,
+  });
+
+  const result = await auditPagination({
+    fetchPage,
+    getItems: (response) => response.items,
+    getNextCursor: (response) => response.nextCursor,
+    getId: (item) => item.id,
+    compareItems: () => Number.NaN,
+  });
+
+  expect(result.success).toBe(false);
+  expect(result.findings.some(
+    (finding) => finding.code === "INVALID_COMPARATOR"
+  )).toBe(true);
+});
 });

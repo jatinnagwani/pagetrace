@@ -1,3 +1,4 @@
+
 import type { AuditFinding } from "../core/types.js";
 
 export function findOrderingIssues<TItem>(
@@ -11,7 +12,20 @@ export function findOrderingIssues<TItem>(
     const previousItem = items[i - 1]!;
     const currentItem = items[i]!;
 
-    if (compareItems(previousItem, currentItem) > 0) {
+    const comparison = compareItems(previousItem, currentItem);
+
+    if (!Number.isFinite(comparison)) {
+      findings.push({
+        code: "INVALID_COMPARATOR",
+        severity: "error",
+        message: "The comparator must return a finite number.",
+        page,
+      });
+
+      continue;
+    }
+
+    if (comparison > 0) {
       findings.push({
         code: "INVALID_ORDER",
         severity: "error",
