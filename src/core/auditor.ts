@@ -20,6 +20,7 @@ export async function auditPagination<TResponse, TItem>(
   let pagesFetched = 0;
 
   const maxPages = options.maxPages ?? 100;
+  let hasMorePages = false;
 
   while (pagesFetched < maxPages) {
     // Check whether this cursor was already requested.
@@ -30,7 +31,7 @@ export async function auditPagination<TResponse, TItem>(
         message: "Pagination returned a previously requested cursor.",
         page: pagesFetched + 1,
       });
-
+      hasMorePages = false;
       break;
     }
 
@@ -51,11 +52,21 @@ export async function auditPagination<TResponse, TItem>(
     const nextCursor = options.getNextCursor(response);
 
     if (nextCursor === null) {
+        hasMorePages = false;
       break;
     }
+    hasMorePages = true;
 
     cursor = nextCursor;
   }
+  if (hasMorePages) {
+  findings.push({
+    code: "MAX_PAGES_REACHED",
+    severity: "warning",
+    message: `Pagination stopped after reaching the maximum page limit of ${maxPages}. More pages may be available.`,
+    page: pagesFetched,
+  });
+}
 
   if (options.expectedIds) {
   findings.push(

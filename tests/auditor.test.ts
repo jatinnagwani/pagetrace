@@ -83,4 +83,28 @@ describe("auditPagination", () => {
       (finding) => finding.code === "MISSING_RECORD"
     )).toBe(true);
   });
+
+  it("stops pagination when maxPages is reached", async () => {
+    const fetchPage = vi.fn<
+      (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+    >()
+      .mockResolvedValue({
+        items: [{ id: 1 }],
+        nextCursor: "next-page",
+      });
+
+    const result = await auditPagination({
+      fetchPage,
+      getItems: (response) => response.items,
+      getNextCursor: (response) => response.nextCursor,
+      getId: (item) => item.id,
+      maxPages: 2,
+    });
+
+    expect(result.pagesFetched).toBe(2);
+    expect(result.findings.some(
+      (finding) => finding.code === "MAX_PAGES_REACHED"
+    )).toBe(true);
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
 });
