@@ -1,5 +1,6 @@
 import { findDuplicateIds } from "../checks/duplicates.js";
 import { findMissingIds } from "../checks/missing-records.js";
+import { findOrderingIssues } from "../checks/ordering.js";
 import type {
   PaginationOptions,
   AuditReport,
@@ -13,6 +14,7 @@ export async function auditPagination<TResponse, TItem>(
   const allItems: TItem[] = [];
   const seenIds = new Set<string | number>();
   const actualIds = new Set<string | number>();
+  let previousItem: TItem | undefined;
 
   const requestedCursors = new Set<string | number | undefined>();
 
@@ -42,6 +44,26 @@ export async function auditPagination<TResponse, TItem>(
     findings.push(
   ...findDuplicateIds(items, options.getId, seenIds, pagesFetched + 1)
 );
+
+if (options.compareItems && items.length > 0) {
+  if (
+    previousItem !== undefined &&
+    options.compareItems(previousItem, items[0]!) > 0
+  ) {
+    findings.push({
+      code: "INVALID_ORDER",
+      severity: "error",
+      message: "Records are not in the expected order across pages.",
+      page: pagesFetched + 1,
+    });
+  }
+
+  findings.push(
+    ...findOrderingIssues(items, options.compareItems, pagesFetched + 1)
+  );
+
+  previousItem = items[items.length - 1]!;
+}
 
     allItems.push(...items);
     for (const item of items) {
