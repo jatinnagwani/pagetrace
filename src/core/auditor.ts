@@ -22,6 +22,9 @@ export async function auditPagination<TResponse, TItem>(
   let pagesFetched = 0;
 
   const maxPages = options.maxPages ?? 100;
+  if (!Number.isInteger(maxPages) || maxPages <= 0) {
+  throw new Error("maxPages must be a positive integer.");
+}
   let hasMorePages = false;
 
   while (pagesFetched < maxPages) {

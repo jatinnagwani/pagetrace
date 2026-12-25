@@ -109,29 +109,44 @@ describe("auditPagination", () => {
   });
 
   it("detects records in the wrong order", async () => {
-  const fetchPage = vi.fn<
-    (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
-  >()
-    .mockResolvedValueOnce({
-      items: [{ id: 1 }, { id: 3 }],
-      nextCursor: "page-2",
-    })
-    .mockResolvedValueOnce({
-      items: [{ id: 2 }, { id: 4 }],
-      nextCursor: null,
+    const fetchPage = vi.fn<
+      (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+    >()
+      .mockResolvedValueOnce({
+        items: [{ id: 1 }, { id: 3 }],
+        nextCursor: "page-2",
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 2 }, { id: 4 }],
+        nextCursor: null,
+      });
+
+    const result = await auditPagination({
+      fetchPage,
+      getItems: (response) => response.items,
+      getNextCursor: (response) => response.nextCursor,
+      getId: (item) => item.id,
+      compareItems: (a, b) => a.id - b.id,
     });
 
-  const result = await auditPagination({
-    fetchPage,
-    getItems: (response) => response.items,
-    getNextCursor: (response) => response.nextCursor,
-    getId: (item) => item.id,
-    compareItems: (a, b) => a.id - b.id,
+    expect(result.success).toBe(false);
+    expect(result.findings.some(
+      (finding) => finding.code === "INVALID_ORDER"
+    )).toBe(true);
   });
 
-  expect(result.success).toBe(false);
-  expect(result.findings.some(
-    (finding) => finding.code === "INVALID_ORDER"
-  )).toBe(true);
-});
+  it("rejects an invalid maxPages value", async () => {
+    await expect(
+      auditPagination({
+        fetchPage: async (): Promise<TestResponse> => ({
+          items: [],
+          nextCursor: null,
+        }),
+        getItems: (response) => response.items,
+        getNextCursor: (response) => response.nextCursor,
+        getId: (item) => item.id,
+        maxPages: 0,
+      })
+    ).rejects.toThrow("maxPages must be a positive integer.");
+  });
 });
