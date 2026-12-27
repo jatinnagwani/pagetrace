@@ -170,4 +170,30 @@ describe("auditPagination", () => {
     (finding) => finding.code === "INVALID_COMPARATOR"
   )).toBe(true);
 });
+it("continues pagination when a page is empty but has a next cursor", async () => {
+  const fetchPage = vi.fn<
+    (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
+  >()
+    .mockResolvedValueOnce({
+      items: [],
+      nextCursor: "page-2",
+    })
+    .mockResolvedValueOnce({
+      items: [{ id: 1 }, { id: 2 }],
+      nextCursor: null,
+    });
+
+  const result = await auditPagination({
+    fetchPage,
+    getItems: (response) => response.items,
+    getNextCursor: (response) => response.nextCursor,
+    getId: (item) => item.id,
+    compareItems: (a, b) => a.id - b.id,
+  });
+
+  expect(result.pagesFetched).toBe(2);
+  expect(result.totalRecords).toBe(2);
+  expect(result.success).toBe(true);
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+});
 });
