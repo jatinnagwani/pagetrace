@@ -88,10 +88,14 @@ describe("auditPagination", () => {
     const fetchPage = vi.fn<
       (cursor: string | number | undefined, pageIndex: number) => Promise<TestResponse>
     >()
-      .mockResolvedValue({
-        items: [{ id: 1 }],
-        nextCursor: "next-page",
-      });
+.mockResolvedValueOnce({
+  items: [{ id: 1 }],
+  nextCursor: "next-page",
+})
+.mockResolvedValueOnce({
+  items: [{ id: 2 }],
+  nextCursor: "another-page",
+});
 
     const result = await auditPagination({
       fetchPage,
@@ -105,6 +109,7 @@ describe("auditPagination", () => {
     expect(result.findings.some(
       (finding) => finding.code === "MAX_PAGES_REACHED"
     )).toBe(true);
+    expect(result.success).toBe(true);
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 

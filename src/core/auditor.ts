@@ -111,7 +111,7 @@ export async function auditPagination<TResponse, TItem>(
 }
 
   return {
-    success: findings.length === 0,
+    success: !findings.some((finding) => finding.severity === "error"),
     pagesFetched,
     totalRecords: allItems.length,
     findings,
